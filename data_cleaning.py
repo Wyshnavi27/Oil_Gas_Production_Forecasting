@@ -1,5 +1,8 @@
+from xml.etree.ElementInclude import include
+
 import pandas as pd
 from pathlib import Path
+import numpy as np
 
 file_path = Path("data/raw/Volve production data.xlsx")
 df = pd.read_excel(file_path)
@@ -491,3 +494,197 @@ print(
         ]
     ].to_string(index=False)
 )
+
+#Select numerical columns from production dataset
+numeric_df = production_df.select_dtypes(include="number")
+infinite_values = numeric_df.isin([float("inf"),float("-inf")])
+infinite_counts = infinite_values.sum()
+
+# Display columns containing infinite values
+print("Infinite values in numerical columns:")
+print(infinite_counts[infinite_counts > 0])
+
+# Display the total number of infinite values
+print("Total infinite values:", infinite_counts.sum())
+
+# Display the data types of all columns
+print("Data types of all columns:")
+print(production_df.dtypes)
+
+
+# Display the earliest and latest production dates
+print("Minimum production date:", production_df["DATEPRD"].min())
+print("Maximum production date:", production_df["DATEPRD"].max())
+
+# Check whether production dates are in chronological order
+print("Dates are in chronological order:", production_df["DATEPRD"].is_monotonic_increasing)
+
+
+# Identify records where the current date is earlier than the previous date
+date_order_issues = production_df["DATEPRD"] < production_df["DATEPRD"].shift(1)
+
+# Display records that are not in chronological order
+print("Records with date-order issues:")
+print(production_df.loc[date_order_issues, ["DATEPRD", "WELL_BORE_CODE"]])
+
+# Count the number of date-order issues
+print("Total date-order issues:", date_order_issues.sum())
+
+# Display surrounding records for each date-order issue
+for index in production_df.index[date_order_issues]:
+
+    print(f"\nRecords surrounding row {index}:")
+
+    # Display two previous and two following records
+    print(production_df.loc[index-2:index+2,
+          ["DATEPRD", "WELL_BORE_CODE", "BORE_OIL_VOL"]])
+
+# Check whether dates are in chronological order within each well
+well_date_order = production_df.groupby("WELL_BORE_CODE")["DATEPRD"].agg(
+    lambda dates: dates.is_monotonic_increasing
+)
+
+# Display chronological order status for each well
+print("Chronological order within each well:")
+print(well_date_order)
+
+# Identify wells with date-order issues
+print("\nWells with date-order issues:")
+print(well_date_order[well_date_order == False])
+
+# Check for duplicate combinations of well name and production date
+duplicate_well_dates = production_df.duplicated(
+    subset=["WELL_BORE_CODE", "DATEPRD"]
+)
+
+# Display duplicate well-date records
+print("Duplicate well-date records:")
+print(production_df.loc[
+    duplicate_well_dates,
+    ["DATEPRD", "WELL_BORE_CODE", "BORE_OIL_VOL"]
+].to_string())
+
+# Count duplicate well-date records
+print("Total duplicate well-date records:", duplicate_well_dates.sum())
+
+# Sort production records by well and date for continuity analysis
+date_check_df = production_df.sort_values(
+    ["WELL_BORE_CODE", "DATEPRD"]
+).copy()
+
+# Identify the previous production date within each well
+date_check_df["PREVIOUS_DATE"] = date_check_df.groupby(
+    "WELL_BORE_CODE"
+)["DATEPRD"].shift(1)
+
+# Calculate the number of days between consecutive records
+date_check_df["GAP_DAYS"] = (
+    date_check_df["DATEPRD"] - date_check_df["PREVIOUS_DATE"]
+).dt.days
+
+# Identify gaps greater than one day
+date_gaps = date_check_df[date_check_df["GAP_DAYS"] > 1]
+
+# Display records containing date gaps
+print("Production date gaps:")
+print(date_gaps[
+    ["WELL_BORE_CODE", "PREVIOUS_DATE", "DATEPRD", "GAP_DAYS"]
+].to_string(index=False))
+
+# Display the total number of date gaps
+print("Total date gaps:", len(date_gaps))
+
+# Summarize date gaps for each well
+gap_summary = date_gaps.groupby("WELL_BORE_CODE").agg(
+    Total_Gaps=("GAP_DAYS", "count"),
+    Maximum_Gap_Days=("GAP_DAYS", "max"),
+    Potential_Missing_Dates=("GAP_DAYS", lambda x: (x - 1).sum())
+)
+
+# Display the date gap summary
+print("Date gap summary by well:")
+print(gap_summary)
+
+# Calculate the total number of potentially missing calendar dates
+print("\nTotal potentially missing calendar dates:",
+      gap_summary["Potential_Missing_Dates"].sum())
+
+
+# Investigate operating conditions around production date gaps
+print("Operating conditions around date gaps:")
+
+print(date_gaps[
+    ["WELL_BORE_CODE", "DATEPRD", "GAP_DAYS",
+     "ON_STREAM_HRS", "BORE_OIL_VOL", "BORE_GAS_VOL",
+     "BORE_WAT_VOL"]
+].to_string(index=False))
+
+# Classify operating conditions on the first recorded date after each gap
+gap_conditions = date_gaps.copy()
+
+gap_conditions["Operating_Status"] = gap_conditions[
+    "ON_STREAM_HRS"
+].apply(
+    lambda hours: "Zero operating hours" if hours == 0
+    else "Positive operating hours"
+)
+
+# Count operating conditions after date gaps
+print("Operating conditions after date gaps:")
+print(gap_conditions["Operating_Status"].value_counts())
+
+# Calculate percentages
+print("\nPercentage distribution:")
+print(gap_conditions["Operating_Status"].value_counts(normalize=True) * 100)
+
+
+# Check unique categories and their record counts
+print("Well bore categories:")
+print(production_df["WELL_BORE_CODE"].value_counts(dropna=False))
+
+print("\nWell type categories:")
+print(production_df["WELL_TYPE"].value_counts(dropna=False))
+
+print("\nFlow kind categories:")
+print(production_df["FLOW_KIND"].value_counts(dropna=False))
+
+# Identify negative values across numerical columns
+numeric_columns = production_df.select_dtypes(include="number").columns
+
+negative_counts = (production_df[numeric_columns] < 0).sum()
+
+# Display columns containing negative values
+print("Negative value counts by numerical column:")
+print(negative_counts[negative_counts > 0])
+
+# Create the cleaned dataset by excluding the entirely missing column
+cleaned_df = production_df.drop(
+    columns=["BORE_WI_VOL"]
+).copy()
+
+# Display the updated dataset dimensions
+print("Cleaned dataset shape:", cleaned_df.shape)
+
+# Display the remaining columns
+print("\nRemaining columns:")
+print(cleaned_df.columns.tolist())
+
+# Replace negative water-production values with missing values
+cleaned_df.loc[
+    cleaned_df["BORE_WAT_VOL"] < 0,
+    "BORE_WAT_VOL"
+] = np.nan
+
+# Display the number of missing water-production values
+print(
+    "Missing water-production values:",
+    cleaned_df["BORE_WAT_VOL"].isna().sum()
+)
+
+# Save the cleaned production dataset as a CSV file
+cleaned_df.to_csv(
+    "data/processed/volve_cleaned_production.csv",
+    index=False
+)
+
+print("Cleaned dataset saved successfully.")
