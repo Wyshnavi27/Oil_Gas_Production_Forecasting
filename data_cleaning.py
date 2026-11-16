@@ -3,6 +3,8 @@ from xml.etree.ElementInclude import include
 import pandas as pd
 from pathlib import Path
 import numpy as np
+import os
+from PIL import features
 
 file_path = Path("data/raw/Volve production data.xlsx")
 df = pd.read_excel(file_path)
@@ -688,3 +690,602 @@ cleaned_df.to_csv(
 )
 
 print("Cleaned dataset saved successfully.")
+
+
+#----------------------------------------------------------------------------------------------------------------------
+#Feature Engineering
+#----------------------------------------------------------------------------------------------------------------------
+
+
+#Create a separate dataset for feature engineering
+feature_df= cleaned_df.copy()
+
+#Extract year from production date
+feature_df["YEAR"]= feature_df["DATEPRD"].dt.year
+
+#Extract month from production date
+feature_df["MONTH"]= feature_df["DATEPRD"].dt.month
+
+#Extract day of the year
+feature_df["DAY_OF_YEAR"]= feature_df["DATEPRD"].dt.dayofyear
+
+# Calculate elapsed days separately for each well
+feature_df["DAYS_SINCE_START"] = (
+    feature_df["DATEPRD"]
+    - feature_df.groupby("WELL_BORE_CODE")["DATEPRD"].transform("min")
+).dt.days
+
+# Display the newly created features
+print("Time-based features:")
+print(
+    feature_df[
+        ["DATEPRD", "YEAR", "MONTH",
+         "DAY_OF_YEAR", "DAYS_SINCE_START"]
+    ].head()
+)
+
+
+
+# Sort records by well and production date
+feature_df = feature_df.sort_values(
+    ["WELL_BORE_CODE", "DATEPRD"]
+).copy()
+
+# Create the previous recorded oil production feature
+feature_df["OIL_LAG_1"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_OIL_VOL"]
+    .shift(1)
+)
+
+# Display the lag feature
+print("Oil production lag feature:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_OIL_VOL", "OIL_LAG_1"]
+    ].head(10)
+)
+
+
+
+# Create previous recorded gas production feature
+feature_df["GAS_LAG_1"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_GAS_VOL"]
+    .shift(1)
+)
+
+# Create previous recorded water production feature
+feature_df["WATER_LAG_1"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_WAT_VOL"]
+    .shift(1)
+)
+
+# Display all three production lag features
+print("Production lag features:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_OIL_VOL", "OIL_LAG_1",
+         "BORE_GAS_VOL", "GAS_LAG_1",
+         "BORE_WAT_VOL", "WATER_LAG_1"]
+    ].head(10).to_string(index=False)
+)
+
+# Create oil production lag features for the previous two and three observations
+feature_df["OIL_LAG_2"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_OIL_VOL"]
+    .shift(2)
+)
+
+feature_df["OIL_LAG_3"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_OIL_VOL"]
+    .shift(3)
+)
+
+# Display oil production with three lag periods
+print("Oil production lag features:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_OIL_VOL", "OIL_LAG_1",
+         "OIL_LAG_2", "OIL_LAG_3"]
+    ].head(10).to_string(index=False)
+)
+
+# Create gas production lag features for the previous two and three observations
+feature_df["GAS_LAG_2"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_GAS_VOL"]
+    .shift(2)
+)
+
+feature_df["GAS_LAG_3"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_GAS_VOL"]
+    .shift(3)
+)
+
+# Create water production lag features for the previous two and three observations
+feature_df["WATER_LAG_2"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_WAT_VOL"]
+    .shift(2)
+)
+
+feature_df["WATER_LAG_3"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_WAT_VOL"]
+    .shift(3)
+)
+
+# Display all production variables and their lag features
+print("All production lag features:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_OIL_VOL", "OIL_LAG_1", "OIL_LAG_2", "OIL_LAG_3",
+         "BORE_GAS_VOL", "GAS_LAG_1", "GAS_LAG_2", "GAS_LAG_3",
+         "BORE_WAT_VOL", "WATER_LAG_1", "WATER_LAG_2", "WATER_LAG_3"]
+    ].head(10).to_string(index=False)
+)
+
+#Calculate 3-observation rolling average of previous oil production
+feature_df["OIL_ROLLING_MEAN_3"]=(
+    feature_df.groupby("WELL_BORE_CODE")["BORE_OIL_VOL"].transform(lambda x: x.shift(1).rolling(window=3).mean())
+)
+
+# Display oil production with its 3-observation rolling average
+print("Oil production rolling average:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_OIL_VOL", "OIL_ROLLING_MEAN_3"]
+    ].head(15).to_string(index=False)
+)
+
+# Calculate the 3-observation rolling average of previous gas production
+feature_df["GAS_ROLLING_MEAN_3"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_GAS_VOL"]
+    .transform(lambda x: x.shift(1).rolling(window=3).mean())
+)
+
+# Display gas production with its 3-observation rolling average
+print("Gas production rolling average:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_GAS_VOL", "GAS_ROLLING_MEAN_3"]
+    ].head(15).to_string(index=False)
+)
+
+# Calculate the 3-observation rolling average of previous water production
+feature_df["WATER_ROLLING_MEAN_3"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_WAT_VOL"]
+    .transform(lambda x: x.shift(1).rolling(window=3).mean())
+)
+
+# Display water production with its 3-observation rolling average
+print("Water production rolling average:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_WAT_VOL", "WATER_ROLLING_MEAN_3"]
+    ].head(15).to_string(index=False)
+)
+
+#Calculate the change in oil production compared with the previous observation
+feature_df["OIL_PRODUCTION_CHANGE"]=(feature_df["BORE_OIL_VOL"]-feature_df["OIL_LAG_1"])
+
+# Display oil production changes
+print("Oil production change:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_OIL_VOL", "OIL_LAG_1",
+         "OIL_PRODUCTION_CHANGE"]
+    ].head(15).to_string(index=False)
+)
+
+# Calculate the change in gas production compared with the previous observation
+feature_df["GAS_PRODUCTION_CHANGE"] = (
+    feature_df["BORE_GAS_VOL"] - feature_df["GAS_LAG_1"]
+)
+
+# Calculate the change in water production compared with the previous observation
+feature_df["WATER_PRODUCTION_CHANGE"] = (
+    feature_df["BORE_WAT_VOL"] - feature_df["WATER_LAG_1"]
+)
+
+# Display gas and water production changes
+print("Gas and water production changes:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_GAS_VOL", "GAS_LAG_1", "GAS_PRODUCTION_CHANGE",
+         "BORE_WAT_VOL", "WATER_LAG_1", "WATER_PRODUCTION_CHANGE"]
+    ].head(15).to_string(index=False)
+)
+
+# Calculate oil production percentage change compared with the previous observation
+feature_df["OIL_PRODUCTION_PCT_CHANGE"] = (
+    feature_df["BORE_OIL_VOL"]
+    .div(feature_df["OIL_LAG_1"])
+    .sub(1)
+    .mul(100)
+)
+
+# Replace infinite values caused by division by zero with missing values
+feature_df["OIL_PRODUCTION_PCT_CHANGE"] = (
+    feature_df["OIL_PRODUCTION_PCT_CHANGE"]
+    .replace([np.inf, -np.inf], np.nan)
+)
+
+# Display oil production percentage changes
+print("Oil production percentage change:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_OIL_VOL", "OIL_LAG_1",
+         "OIL_PRODUCTION_PCT_CHANGE"]
+    ].head(20).to_string(index=False)
+)
+
+# Calculate gas production percentage change
+feature_df["GAS_PRODUCTION_PCT_CHANGE"] = (
+    feature_df["BORE_GAS_VOL"]
+    .div(feature_df["GAS_LAG_1"])
+    .sub(1)
+    .mul(100)
+)
+
+# Calculate water production percentage change
+feature_df["WATER_PRODUCTION_PCT_CHANGE"] = (
+    feature_df["BORE_WAT_VOL"]
+    .div(feature_df["WATER_LAG_1"])
+    .sub(1)
+    .mul(100)
+)
+
+# Replace infinite values with missing values
+feature_df[
+    ["GAS_PRODUCTION_PCT_CHANGE", "WATER_PRODUCTION_PCT_CHANGE"]
+] = feature_df[
+    ["GAS_PRODUCTION_PCT_CHANGE", "WATER_PRODUCTION_PCT_CHANGE"]
+].replace([np.inf, -np.inf], np.nan)
+
+# Display gas and water percentage changes
+print("Gas and water production percentage changes:")
+
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD",
+         "BORE_GAS_VOL", "GAS_LAG_1", "GAS_PRODUCTION_PCT_CHANGE",
+         "BORE_WAT_VOL", "WATER_LAG_1", "WATER_PRODUCTION_PCT_CHANGE"]
+    ].head(20).to_string(index=False)
+)
+
+# Calculate the percentage of a standard 24-hour period that the well was operating
+feature_df["OPERATING_TIME_PCT"] = (
+    feature_df["ON_STREAM_HRS"] / 24
+) * 100
+
+# Display operating hours and the calculated operating time percentage
+print(
+    feature_df[
+        ["WELL_BORE_CODE", "DATEPRD", "ON_STREAM_HRS", "OPERATING_TIME_PCT"]
+    ].head(15).to_string(index=False)
+)
+
+# Calculate oil production per operating hour
+feature_df["OIL_RATE_PER_HOUR"] = (
+    feature_df["BORE_OIL_VOL"] / feature_df["ON_STREAM_HRS"]
+)
+
+# Calculate gas production per operating hour
+feature_df["GAS_RATE_PER_HOUR"] = (
+    feature_df["BORE_GAS_VOL"] / feature_df["ON_STREAM_HRS"]
+)
+
+# Calculate water production per operating hour
+feature_df["WATER_RATE_PER_HOUR"] = (
+    feature_df["BORE_WAT_VOL"] / feature_df["ON_STREAM_HRS"]
+)
+
+# Replace infinite values caused by zero operating hours with missing values
+feature_df[
+    ["OIL_RATE_PER_HOUR", "GAS_RATE_PER_HOUR", "WATER_RATE_PER_HOUR"]
+] = feature_df[
+    ["OIL_RATE_PER_HOUR", "GAS_RATE_PER_HOUR", "WATER_RATE_PER_HOUR"]
+].replace([np.inf, -np.inf], np.nan)
+
+# Display production rates per operating hour
+print(
+    feature_df[
+        [
+            "WELL_BORE_CODE",
+            "DATEPRD",
+            "ON_STREAM_HRS",
+            "BORE_OIL_VOL",
+            "OIL_RATE_PER_HOUR",
+            "BORE_GAS_VOL",
+            "GAS_RATE_PER_HOUR",
+            "BORE_WAT_VOL",
+            "WATER_RATE_PER_HOUR"
+        ]
+    ].head(20).to_string(index=False)
+)
+
+# Display all columns available in the feature-engineered dataset
+print("Total number of columns:", len(feature_df.columns))
+
+print("\nAvailable feature-engineered columns:")
+
+for column in feature_df.columns:
+    print(column)
+
+
+# Create the next recorded oil production as the prediction target
+feature_df["TARGET_OIL_VOL"] = (
+    feature_df.groupby("WELL_BORE_CODE")["BORE_OIL_VOL"]
+    .shift(-1)
+)
+
+# Display current and future oil production
+print(
+    feature_df[
+        [
+            "WELL_BORE_CODE",
+            "DATEPRD",
+            "BORE_OIL_VOL",
+            "TARGET_OIL_VOL"
+        ]
+    ].head(15).to_string(index=False)
+)
+
+# Count missing values in the future oil production target
+print(
+    "Missing target values:",
+    feature_df["TARGET_OIL_VOL"].isna().sum()
+)
+
+# Count available target values
+print(
+    "Available target values:",
+    feature_df["TARGET_OIL_VOL"].notna().sum()
+)
+
+# Select the input features for oil production forecasting
+input_features = [
+    "WELL_BORE_CODE",
+    "YEAR",
+    "MONTH",
+    "DAY_OF_YEAR",
+    "DAYS_SINCE_START",
+    "OIL_LAG_1",
+    "OIL_LAG_2",
+    "OIL_LAG_3",
+    "OIL_ROLLING_MEAN_3",
+    "GAS_LAG_1",
+    "GAS_LAG_2",
+    "GAS_LAG_3",
+    "GAS_ROLLING_MEAN_3",
+    "WATER_LAG_1",
+    "WATER_LAG_2",
+    "WATER_LAG_3",
+    "WATER_ROLLING_MEAN_3",
+    "ON_STREAM_HRS",
+    "OPERATING_TIME_PCT"
+]
+
+# Define the target variable for oil production forecasting
+target_feature = "TARGET_OIL_VOL"
+
+# Display the selected input features and prediction target
+print("Number of input features:", len(input_features))
+
+print("\nSelected input features:")
+for column in input_features:
+    print(column)
+
+print("\nPrediction target:", target_feature)
+
+# Create the input feature dataset
+X = feature_df[input_features].copy()
+
+# Create the target dataset
+y = feature_df[target_feature].copy()
+
+# Display the shapes of the input and target datasets
+print("Input feature dataset shape:", X.shape)
+print("Target dataset shape:", y.shape)
+
+# Count missing values in each input feature
+missing_feature_values = X.isna().sum()
+
+# Display only features that contain missing values
+print("Missing values in input features:")
+print(missing_feature_values[missing_feature_values > 0])
+
+# Count missing values in the target variable
+print("\nMissing values in target:", y.isna().sum())
+
+# Combine input features and target into one dataset
+ml_df = X.copy()
+
+# Add the future oil production target
+ml_df[target_feature] = y
+
+# Display the combined dataset shape
+print("Combined dataset shape:", ml_df.shape)
+
+# Define the essential features required for oil production forecasting
+essential_features = [
+    "OIL_LAG_1",
+    "OIL_LAG_2",
+    "OIL_LAG_3",
+    "OIL_ROLLING_MEAN_3"
+]
+
+# Remove rows with missing target or essential oil history
+ml_df = ml_df.dropna(
+    subset=essential_features + [target_feature]
+).copy()
+
+# Display the dataset shape after removing incomplete essential records
+print("Dataset shape:", ml_df.shape)
+
+# Display the number of remaining records
+print("Remaining records:", len(ml_df))
+
+# Display the number of missing values in essential features and target
+print(
+    "Missing values in essential features and target:",
+    ml_df[essential_features + [target_feature]].isna().sum().sum()
+)
+
+# Count missing values in the remaining machine learning dataset
+remaining_missing_values = ml_df.isna().sum()
+
+# Display only columns that still contain missing values
+print("Remaining missing values:")
+print(remaining_missing_values[remaining_missing_values > 0])
+
+# Display the total number of remaining missing values
+print("\nTotal missing values:", ml_df.isna().sum().sum())
+
+# Add the production date for chronological train-test splitting
+ml_df["DATEPRD"] = feature_df.loc[ml_df.index, "DATEPRD"]
+
+# Display the updated dataset shape
+print("Updated dataset shape:", ml_df.shape)
+
+# Display the first five records
+print(ml_df.head().to_string(index=False))
+
+
+# Define columns that could cause data leakage
+potential_leakage_columns = [
+    "BORE_OIL_VOL",
+    "BORE_GAS_VOL",
+    "BORE_WAT_VOL",
+    "OIL_PRODUCTION_CHANGE",
+    "GAS_PRODUCTION_CHANGE",
+    "WATER_PRODUCTION_CHANGE",
+    "OIL_PRODUCTION_PCT_CHANGE",
+    "GAS_PRODUCTION_PCT_CHANGE",
+    "WATER_PRODUCTION_PCT_CHANGE",
+    "OIL_RATE_PER_HOUR",
+    "GAS_RATE_PER_HOUR",
+    "WATER_RATE_PER_HOUR"
+]
+
+# Check whether any potential leakage columns are present in the input features
+leakage_found = set(input_features).intersection(
+    potential_leakage_columns
+)
+
+# Display the leakage check result
+print("Potential leakage columns in input features:", leakage_found)
+
+# Create the final input feature dataset
+X_final = ml_df[input_features].copy()
+
+# Create the final target dataset
+y_final = ml_df[target_feature].copy()
+
+# Keep production dates separately for chronological splitting
+dates = ml_df["DATEPRD"].copy()
+
+# Display the final dataset dimensions
+print("Final input dataset shape:", X_final.shape)
+print("Final target dataset shape:", y_final.shape)
+print("Production dates shape:", dates.shape)
+
+# Sort the dataset chronologically using production dates
+sorted_indices = dates.sort_values().index
+
+# Arrange input features in chronological order
+X_final = X_final.loc[sorted_indices].copy()
+
+# Arrange target values in chronological order
+y_final = y_final.loc[sorted_indices].copy()
+
+# Arrange production dates in chronological order
+dates = dates.loc[sorted_indices].copy()
+
+# Display the first and last production dates
+print("First production date:", dates.min())
+print("Last production date:", dates.max())
+
+
+# Calculate the index for an 80:20 chronological split
+split_index = int(len(X_final) * 0.80)
+
+# Identify the production date at the chronological split boundary
+split_date = dates.sort_values().iloc[split_index]
+
+# Create masks to keep the same production date in one dataset
+train_mask = dates < split_date
+test_mask = dates >= split_date
+
+# Create the training input and target datasets
+X_train = X_final.loc[train_mask].copy()
+y_train = y_final.loc[train_mask].copy()
+
+# Create the testing input and target datasets
+X_test = X_final.loc[test_mask].copy()
+y_test = y_final.loc[test_mask].copy()
+
+# Display the training and testing dataset shapes
+print("Training input shape:", X_train.shape)
+print("Testing input shape:", X_test.shape)
+
+print("Training target shape:", y_train.shape)
+print("Testing target shape:", y_test.shape)
+
+# Display the chronological date boundaries
+print("\nTraining end date:", dates.loc[train_mask].max())
+print("Testing start date:", dates.loc[test_mask].min())
+
+
+# Display the training period
+print("Training start date:", dates.loc[X_train.index].min())
+print("Training end date:", dates.loc[X_train.index].max())
+
+# Display the testing period
+print("\nTesting start date:", dates.loc[X_test.index].min())
+print("Testing end date:", dates.loc[X_test.index].max())
+
+# Create the directory for final machine learning datasets
+os.makedirs("data/processed/ml_datasets", exist_ok=True)
+
+# Combine training features, target, and production dates
+train_ml_df = X_train.copy()
+train_ml_df[target_feature] = y_train
+train_ml_df["DATEPRD"] = dates.loc[X_train.index]
+
+# Combine testing features, target, and production dates
+test_ml_df = X_test.copy()
+test_ml_df[target_feature] = y_test
+test_ml_df["DATEPRD"] = dates.loc[X_test.index]
+
+# Save the training dataset
+train_ml_df.to_csv(
+    "data/processed/ml_datasets/train_dataset.csv",
+    index=False
+)
+
+# Save the testing dataset
+test_ml_df.to_csv(
+    "data/processed/ml_datasets/test_dataset.csv",
+    index=False
+)
+
+# Confirm successful dataset saving
+print("Training and testing datasets saved successfully.")
