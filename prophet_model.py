@@ -3,6 +3,8 @@
 import pandas as pd
 from prophet import Prophet
 import matplotlib.pyplot as plt
+# Import evaluation metrics for measuring forecasting performance
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 # Load the cleaned oil and gas production dataset
 prophet_df = pd.read_csv(
@@ -86,29 +88,71 @@ print(date_gaps[["ds", "DATE_GAP"]].head(10))
 # Remove the temporary date-gap investigation column
 well_df = well_df.drop(columns=["DATE_GAP"])
 
+# Define the chronological cutoff date for training and testing
+split_date = pd.Timestamp("2015-09-15")
+
+# Separate historical production data into training and testing periods
+prophet_train_df = well_df[well_df["ds"] <= split_date].copy()
+prophet_test_df = well_df[well_df["ds"] > split_date].copy()
+
+# Display the training and testing dataset sizes
+print("\nProphet training records:", len(prophet_train_df))
+print("Prophet testing records:", len(prophet_test_df))
+
+# Display the date range of the training dataset
+print("\nTraining date range:")
+print(prophet_train_df["ds"].min(), "to", prophet_train_df["ds"].max())
+
+# Display the date range of the testing dataset
+print("\nTesting date range:")
+print(prophet_test_df["ds"].min(), "to", prophet_test_df["ds"].max())
+
 # Initialize the Prophet forecasting model
 prophet_model = Prophet()
 
-# Train the Prophet model using historical oil production data
-prophet_model.fit(well_df)
+# Train the Prophet model using training data only
+prophet_model.fit(prophet_train_df)
 
-# Create future dates for the next 30 calendar days
-future_dates = prophet_model.make_future_dataframe(
-    periods=30,
-    freq="D"
+# Generate forecasts for the dates in the testing dataset
+forecast = prophet_model.predict(prophet_test_df[["ds"]])
+
+# Display the forecasted oil production values
+print("\nProphet test predictions:")
+print(forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]])
+
+# Combine actual oil production values with Prophet predictions using dates
+prophet_evaluation_df = prophet_test_df.merge(
+    forecast[["ds", "yhat"]],
+    on="ds",
+    how="inner"
 )
 
-# Display the last 10 dates in the forecasting dataset
-print("\nFuture forecasting dates:")
-print(future_dates.tail(10))
+# Display actual and predicted oil production values for comparison
+print("\nActual vs Prophet predicted oil production:")
+print(prophet_evaluation_df.head(10))
 
-# Generate oil production forecasts using the trained Prophet model
-forecast = prophet_model.predict(future_dates)
+# Display the dimensions of the evaluation dataset
+print("\nEvaluation dataset shape:", prophet_evaluation_df.shape)
 
-# Display the forecasted production values
-print("\nForecast results:")
-print(forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]].tail(30))
+# Extract actual and predicted oil production values
+y_actual = prophet_evaluation_df["y"]
+y_predicted = prophet_evaluation_df["yhat"]
 
-# Plot historical oil production and future forecasts
+# Calculate Mean Absolute Error
+prophet_mae = mean_absolute_error(y_actual, y_predicted)
+
+# Calculate Root Mean Squared Error
+prophet_rmse = mean_squared_error(y_actual, y_predicted) ** 0.5
+
+# Calculate R-squared
+prophet_r2 = r2_score(y_actual, y_predicted)
+
+# Display Prophet evaluation metrics
+print("\nProphet Model Evaluation Metrics:")
+print("MAE:", prophet_mae)
+print("RMSE:", prophet_rmse)
+print("R-squared:", prophet_r2)
+
+# Plot the forecast results
 fig1 = prophet_model.plot(forecast)
 plt.show()
