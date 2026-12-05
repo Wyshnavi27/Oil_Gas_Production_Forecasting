@@ -3,6 +3,15 @@ import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from scipy.optimize import curve_fit
+from pathlib import Path
+
+# Create output directories for production decline analysis
+OUTPUT_DIR = Path("results/production_decline")
+FIGURES_DIR = OUTPUT_DIR / "figures"
+TABLES_DIR = OUTPUT_DIR / "tables"
+
+FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+TABLES_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # Load the cleaned production dataset
@@ -225,6 +234,13 @@ fig.suptitle(
 )
 
 plt.tight_layout()
+
+fig.savefig(
+    FIGURES_DIR / "annual_production_trends_all_wells.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
 plt.show()
 
 
@@ -271,6 +287,11 @@ plt.ylabel("Oil Production Volume")
 plt.legend()
 plt.grid(True)
 plt.tight_layout()
+plt.savefig(
+    FIGURES_DIR / "f14_h_detailed_production_history.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 # Monthly production analysis
@@ -315,6 +336,11 @@ plt.ylabel("Average Oil Production")
 plt.legend()
 plt.grid(True)
 plt.tight_layout()
+plt.savefig(
+    FIGURES_DIR / "f14_h_monthly_production_analysis.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 
@@ -579,6 +605,11 @@ plt.xlabel("Date")
 plt.ylabel("Average Positive Oil Production")
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
+plt.savefig(
+    FIGURES_DIR / "f14_h_candidate_period_production.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 
@@ -661,6 +692,11 @@ plt.ylabel("Average Positive Oil Production")
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
+plt.savefig(
+    FIGURES_DIR / "f14_h_exponential_decline_fit.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 # -----------------------------------------
@@ -718,6 +754,11 @@ plt.ylabel("Residual (Actual - Predicted)")
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
+plt.savefig(
+    FIGURES_DIR / "f14_h_exponential_residuals.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 # --------------------------------
@@ -815,6 +856,11 @@ plt.ylabel("Average Positive Oil Production")
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
+plt.savefig(
+    FIGURES_DIR / "f14_h_exponential_vs_hyperbolic.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 # RESIDUAL COMPARISON
@@ -872,7 +918,103 @@ plt.ylabel("Residual (Actual - Predicted)")
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
+plt.savefig(
+    FIGURES_DIR / "f14_h_residual_comparison.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
+# CROSS-WELL PRODUCTION DECLINE COMPARISON
+
+annual_well_production = (
+    df.groupby(
+        ["WELL_BORE_CODE", df["DATEPRD"].dt.year]
+    )["BORE_OIL_VOL"]
+    .mean()
+    .reset_index()
+)
+
+annual_well_production.columns = [
+    "WELL_BORE_CODE",
+    "YEAR",
+    "ANNUAL_AVERAGE_OIL_PRODUCTION"
+]
+
+print("\nCROSS-WELL ANNUAL PRODUCTION COMPARISON")
+print("---------------------------------------")
+print(annual_well_production.to_string(index=False))
+
+
+# ============================================================
+# SAVE PRODUCTION DECLINE ANALYSIS TABLES
+# ============================================================
+
+# 1. Well production summary
+well_summary.to_csv(
+    TABLES_DIR / "well_production_summary.csv",
+    index=False
+)
+
+# 2. Annual production summary for all wells
+annual_summary.to_csv(
+    TABLES_DIR / "annual_production_summary.csv",
+    index=False
+)
+
+# 3. F-14 H monthly production summary
+monthly_summary.to_csv(
+    TABLES_DIR / "f14_h_monthly_production_summary.csv",
+    index=False
+)
+
+# 4. F-14 H missing production dates summary
+missing_dates_summary.to_csv(
+    TABLES_DIR / "f14_h_missing_dates_summary.csv",
+    index=False
+)
+
+# 5. F-14 H candidate period monthly production data
+monthly_candidate.to_csv(
+    TABLES_DIR / "f14_h_candidate_period_monthly_data.csv",
+    index=False
+)
+
+# 6. Exponential and hyperbolic decline model comparison
+model_comparison = pd.DataFrame({
+    "Model": ["Exponential", "Hyperbolic"],
+    "MAE": [mae, hyper_mae],
+    "RMSE": [rmse, hyper_rmse],
+    "R2_Original_Scale": [r2_original, hyper_r2],
+    "R2_Log_Scale": [r_squared, hyper_log_r2]
+})
+
+model_comparison.to_csv(
+    TABLES_DIR / "f14_h_decline_model_comparison.csv",
+    index=False
+)
+print("\nMODEL_DATA COLUMN NAMES")
+print(model_data.columns.tolist())
+
+# 7. F-14 H actual and predicted production values
+# 7. F-14 H actual and predicted production values
+
+prediction_results = model_data[
+    [
+        "DATEPRD",
+        "AVERAGE_POSITIVE_PRODUCTION",
+        "DAYS",
+        "PREDICTED_PRODUCTION",
+        "EXPONENTIAL_RESIDUAL",
+        "HYPERBOLIC_RESIDUAL"
+    ]
+].copy()
+
+prediction_results.to_csv(
+    TABLES_DIR / "f14_h_decline_model_predictions.csv",
+    index=False
+)
+
+print("\nAll production decline analysis tables saved successfully.")
 
 
