@@ -691,3 +691,473 @@ for well in df["WELL_BORE_CODE"].unique():
 
 print("\nAll well-wise anomaly detection figures saved successfully.")
 
+
+# Sudden Production Change Analysis
+
+# Sort production records by well and date
+df = df.sort_values(
+    ["WELL_BORE_CODE", "DATEPRD"]
+).copy()
+
+# Calculate previous oil production for each well
+df["PREVIOUS_OIL_VOL"] = (
+    df.groupby("WELL_BORE_CODE")["BORE_OIL_VOL"]
+    .shift(1)
+)
+# Calculate days between consecutive production records
+df["DAYS_BETWEEN_RECORDS"] = (
+    df.groupby("WELL_BORE_CODE")["DATEPRD"]
+    .diff()
+    .dt.days
+)
+
+# Calculate the absolute change in oil production
+df["OIL_PRODUCTION_CHANGE"] = (
+    df["BORE_OIL_VOL"] - df["PREVIOUS_OIL_VOL"]
+)
+
+# Calculate percentage change in oil production
+df["OIL_PRODUCTION_CHANGE_PCT"] = (
+    df["OIL_PRODUCTION_CHANGE"]
+    .div(df["PREVIOUS_OIL_VOL"].replace(0, np.nan))
+    * 100
+)
+
+
+# Classify sudden production changes
+
+conditions = [
+    df["PREVIOUS_OIL_VOL"].isna(),
+
+    (df["PREVIOUS_OIL_VOL"] > 0)
+    & (df["BORE_OIL_VOL"] == 0),
+
+    (df["PREVIOUS_OIL_VOL"] == 0)
+    & (df["BORE_OIL_VOL"] > 0),
+
+    (df["DAYS_BETWEEN_RECORDS"] > 1),
+
+    (df["OIL_PRODUCTION_CHANGE_PCT"] >= 30),
+
+    (df["OIL_PRODUCTION_CHANGE_PCT"] <= -30)
+]
+
+categories = [
+    "Not Evaluated",
+    "Production Stopped",
+    "Production Restarted",
+    "Change Across Time Gap",
+    "Sudden Increase",
+    "Sudden Decrease"
+]
+
+df["PRODUCTION_CHANGE_CATEGORY"] = np.select(
+    conditions,
+    categories,
+    default="No Significant Change"
+)
+
+
+
+print("\nSUDDEN PRODUCTION CHANGE ANALYSIS")
+print("---------------------------------")
+
+print(
+    df[
+        [
+            "WELL_BORE_CODE",
+            "DATEPRD",
+            "PREVIOUS_OIL_VOL",
+            "BORE_OIL_VOL",
+            "OIL_PRODUCTION_CHANGE",
+            "OIL_PRODUCTION_CHANGE_PCT"
+
+        ]
+    ].head(10).to_string(index=False)
+)
+
+
+# Display records with non-zero previous oil production
+print("\nPERCENTAGE CHANGE EXAMPLES")
+print("--------------------------")
+
+print(
+    df.loc[
+        df["PREVIOUS_OIL_VOL"] > 0,
+        [
+            "WELL_BORE_CODE",
+            "DATEPRD",
+            "PREVIOUS_OIL_VOL",
+            "BORE_OIL_VOL",
+            "OIL_PRODUCTION_CHANGE",
+            "OIL_PRODUCTION_CHANGE_PCT",
+            "PRODUCTION_CHANGE_CATEGORY",
+            "DAYS_BETWEEN_RECORDS"
+        ]
+    ].head(15).to_string(index=False)
+)
+
+
+# Generate production change summary for each well
+
+production_change_summary = (
+    df.groupby(
+        ["WELL_BORE_CODE", "PRODUCTION_CHANGE_CATEGORY"]
+    )
+    .size()
+    .unstack(fill_value=0)
+)
+
+print("\nPRODUCTION CHANGE SUMMARY BY WELL")
+print("---------------------------------")
+
+print(production_change_summary.to_string())
+
+# Calculate overall category counts
+overall_summary = (
+    df["PRODUCTION_CHANGE_CATEGORY"]
+    .value_counts()
+)
+
+print("\nOVERALL PRODUCTION CHANGE SUMMARY")
+print("---------------------------------")
+
+print(overall_summary.to_string())
+
+
+# Inspect production records with gaps longer than one day
+
+print("\nPRODUCTION RECORDS WITH TIME GAPS")
+print("--------------------------------")
+
+gap_records = df[
+    df["DAYS_BETWEEN_RECORDS"] > 1
+]
+
+print(
+    gap_records[
+        [
+            "WELL_BORE_CODE",
+            "DATEPRD",
+            "DAYS_BETWEEN_RECORDS",
+            "PREVIOUS_OIL_VOL",
+            "BORE_OIL_VOL",
+            "OIL_PRODUCTION_CHANGE_PCT",
+            "PRODUCTION_CHANGE_CATEGORY"
+        ]
+    ].head(20).to_string(index=False)
+)
+
+print(
+    "\nTotal records with gaps longer than one day:",
+    len(gap_records)
+)
+
+# Summarize time gaps by duration
+
+print("\nTIME GAP SUMMARY")
+print("----------------")
+
+print(
+    df.loc[
+        df["PRODUCTION_CHANGE_CATEGORY"] == "Change Across Time Gap",
+        "DAYS_BETWEEN_RECORDS"
+    ].value_counts().sort_index().to_string()
+)
+# Save production change summary by well
+
+output_dir = "results/anomaly_detection/tables"
+
+production_change_summary.to_csv(
+    f"{output_dir}/production_change_summary_by_well.csv"
+)
+
+print("\nProduction change summary by well saved successfully.")
+
+# Save detailed production change records
+
+df[
+    [
+        "DATEPRD",
+        "WELL_BORE_CODE",
+        "BORE_OIL_VOL",
+        "PREVIOUS_OIL_VOL",
+        "OIL_PRODUCTION_CHANGE",
+        "OIL_PRODUCTION_CHANGE_PCT",
+        "DAYS_BETWEEN_RECORDS",
+        "PRODUCTION_CHANGE_CATEGORY"
+    ]
+].to_csv(
+    f"{output_dir}/production_change_records.csv",
+    index=False
+)
+
+# Save time gap summary
+
+time_gap_records = df[
+    df["PRODUCTION_CHANGE_CATEGORY"] == "Change Across Time Gap"
+]
+
+time_gap_records["DAYS_BETWEEN_RECORDS"].value_counts().sort_index().rename_axis(
+    "GAP_DAYS"
+).reset_index(name="RECORD_COUNT").to_csv(
+    f"{output_dir}/time_gap_summary.csv",
+    index=False
+)
+
+print("\nBoth additional CSV files saved successfully.")
+
+# Visualize production change category distribution
+
+plt.figure(figsize=(10, 6))
+
+category_counts = (
+    df["PRODUCTION_CHANGE_CATEGORY"]
+    .value_counts()
+)
+
+category_counts.plot(
+    kind="bar",
+    edgecolor="black"
+)
+
+plt.title("Production Change Category Distribution")
+plt.xlabel("Production Change Category")
+plt.ylabel("Number of Records")
+plt.xticks(rotation=45, ha="right")
+plt.grid(axis="y", linestyle="--", alpha=0.5)
+
+plt.tight_layout()
+
+plt.savefig(
+    "results/anomaly_detection/figures/production_change_category_distribution.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+plt.close()
+
+# Visualize production change categories by well
+
+production_change_summary.plot(
+    kind="bar",
+    figsize=(13, 7),
+    edgecolor="black"
+)
+
+plt.title("Production Change Categories by Well")
+plt.xlabel("Well")
+plt.ylabel("Number of Records")
+plt.xticks(rotation=45, ha="right")
+plt.legend(
+    title="Production Change Category",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+plt.grid(axis="y", linestyle="--", alpha=0.5)
+
+plt.tight_layout()
+
+plt.savefig(
+    "results/anomaly_detection/figures/production_change_categories_by_well.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+plt.close()
+
+# Visualize production change category rates by well
+
+production_change_rates = (
+    production_change_summary
+    .div(production_change_summary.sum(axis=1), axis=0)
+    * 100
+)
+
+production_change_rates.plot(
+    kind="bar",
+    figsize=(14, 7),
+    edgecolor="black"
+)
+
+plt.title("Production Change Category Rates by Well")
+plt.xlabel("Well")
+plt.ylabel("Percentage of Records (%)")
+plt.xticks(rotation=45, ha="right")
+
+plt.legend(
+    title="Production Change Category",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
+plt.grid(axis="y", linestyle="--", alpha=0.5)
+plt.tight_layout()
+
+plt.savefig(
+    "results/anomaly_detection/figures/production_change_rates_by_well.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+plt.close()
+
+# Prepare sudden increase and decrease counts by well
+
+sudden_changes = (
+    df[
+        df["PRODUCTION_CHANGE_CATEGORY"].isin(
+            ["Sudden Increase", "Sudden Decrease"]
+        )
+    ]
+    .groupby(["WELL_BORE_CODE", "PRODUCTION_CHANGE_CATEGORY"])
+    .size()
+    .unstack(fill_value=0)
+)
+
+# Ensure both categories exist, even if one has no records
+sudden_changes = sudden_changes.reindex(
+    columns=["Sudden Decrease", "Sudden Increase"],
+    fill_value=0
+)
+
+# Visualize sudden increases and decreases using a dumbbell chart
+
+fig, ax = plt.subplots(figsize=(11, 6))
+
+wells = sudden_changes.index
+y_positions = np.arange(len(wells))
+
+increases = sudden_changes["Sudden Increase"]
+decreases = sudden_changes["Sudden Decrease"]
+
+# Draw connecting lines
+for i in range(len(wells)):
+    ax.plot(
+        [decreases.iloc[i], increases.iloc[i]],
+        [y_positions[i], y_positions[i]],
+        color="gray",
+        linewidth=2,
+        zorder=1
+    )
+
+# Plot sudden decrease points
+ax.scatter(
+    decreases,
+    y_positions,
+    label="Sudden Decrease",
+    s=90,
+    zorder=2
+)
+
+# Plot sudden increase points
+ax.scatter(
+    increases,
+    y_positions,
+    label="Sudden Increase",
+    s=90,
+    marker="D",
+    zorder=2
+)
+
+ax.set_yticks(y_positions)
+ax.set_yticklabels(wells)
+
+ax.set_title("Sudden Oil Production Increases vs Decreases by Well")
+ax.set_xlabel("Number of Records")
+ax.set_ylabel("Well")
+
+ax.legend(title="Production Change Type")
+ax.grid(axis="x", linestyle="--", alpha=0.5)
+
+plt.tight_layout()
+
+plt.savefig(
+    "results/anomaly_detection/figures/sudden_increases_vs_decreases_by_well.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+plt.close()
+
+# Prepare production stopping and restarting counts by well
+
+stop_restart = (
+    df[
+        df["PRODUCTION_CHANGE_CATEGORY"].isin(
+            ["Production Stopped", "Production Restarted"]
+        )
+    ]
+    .groupby(["WELL_BORE_CODE", "PRODUCTION_CHANGE_CATEGORY"])
+    .size()
+    .unstack(fill_value=0)
+)
+
+stop_restart = stop_restart.reindex(
+    columns=["Production Stopped", "Production Restarted"],
+    fill_value=0
+)
+
+# Visualize production stopping and restarting using a dumbbell chart
+
+fig, ax = plt.subplots(figsize=(11, 6))
+
+wells = stop_restart.index
+y_positions = np.arange(len(wells))
+
+stopped = stop_restart["Production Stopped"]
+restarted = stop_restart["Production Restarted"]
+
+# Draw connecting lines
+for i in range(len(wells)):
+    ax.plot(
+        [stopped.iloc[i], restarted.iloc[i]],
+        [y_positions[i], y_positions[i]],
+        color="gray",
+        linewidth=2,
+        zorder=1
+    )
+
+# Plot production stopped points
+ax.scatter(
+    stopped,
+    y_positions,
+    label="Production Stopped",
+    s=90,
+    zorder=2
+)
+
+# Plot production restarted points
+ax.scatter(
+    restarted,
+    y_positions,
+    label="Production Restarted",
+    s=90,
+    marker="D",
+    zorder=2
+)
+
+ax.set_yticks(y_positions)
+ax.set_yticklabels(wells)
+
+ax.set_title("Production Stopping vs Restarting by Well")
+ax.set_xlabel("Number of Records")
+ax.set_ylabel("Well")
+
+ax.legend(title="Production Event")
+ax.grid(axis="x", linestyle="--", alpha=0.5)
+
+plt.tight_layout()
+
+plt.savefig(
+    "results/anomaly_detection/figures/production_stopped_vs_restarted_by_well.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+plt.close()
