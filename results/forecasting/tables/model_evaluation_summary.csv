@@ -1,0 +1,7 @@
+Model,MAE,RMSE,R2,Evaluation_Scope
+Naive Forecast,25.4771,86.5076,0.9192,All wells - common test set
+Random Forest,65.6836,97.9999,0.8963,All wells - common test set
+XGBoost,61.5937,94.0938,0.9044,All wells - common test set
+LSTM,183.35,209.02,0.5285,All wells - sequence test set
+Prophet,557.3965,609.7118,-25.6675,F12 H only
+"ARIMA (1,1,1)",372.6308,439.286,-2.3993,F12 H only

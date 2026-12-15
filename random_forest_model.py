@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-
+from pathlib import Path
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 # Check the Matplotlib graphical backend
@@ -487,6 +487,12 @@ results_df.insert(
 # Sort candidates by MAE in ascending order
 results_df = results_df.sort_values(by="MAE")
 
+# Save Random Forest hyperparameter tuning results
+tuning_output_path = Path("results/forecasting/tables/random_forest_tuning_results.csv")
+results_df.to_csv(tuning_output_path, index=False)
+
+print("\nRandom Forest tuning results saved successfully.")
+
 # Display the final comparison table
 print("\nRandom Forest Hyperparameter Tuning Results")
 print("-------------------------------------------")
@@ -510,6 +516,35 @@ final_rf_model.fit(X_train, y_train)
 print("\nFinal Random Forest Model Training Completed!")
 # Generate oil production predictions using the final Random Forest model
 final_predictions = final_rf_model.predict(X_test)
+
+
+# Export tuned Random Forest predictions for Power BI
+
+from pathlib import Path
+
+# Load original test data for date and well information
+test_metadata_df = pd.read_csv(
+    "data/processed/ml_datasets/test_dataset.csv"
+)
+
+# Prepare prediction results
+rf_results = pd.DataFrame({
+    "DATEPRD": test_metadata_df["DATEPRD"],
+    "WELL_BORE_CODE": test_metadata_df["WELL_BORE_CODE"],
+    "Actual_Oil": y_test.reset_index(drop=True),
+    "Predicted_Oil": final_predictions
+})
+
+# Save prediction results
+output_path = Path(
+    "results/forecasting/tables/random_forest_predictions.csv"
+)
+
+rf_results.to_csv(output_path, index=False)
+
+print("\nTuned Random Forest predictions exported successfully.")
+print(rf_results.head())
+
 
 # Display the first 10 predictions
 print("\nFirst 10 Final Random Forest Predictions:")
@@ -554,6 +589,15 @@ plt.legend()
 plt.grid(True)
 
 # Display the plot
+# Save final Random Forest forecasting figure
+plt.tight_layout()
+
+plt.savefig(
+    "results/forecasting/figures/random_forest_actual_vs_predicted.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
 plt.show()
 
 # Calculate residuals for the final Random Forest model
@@ -579,6 +623,14 @@ plt.ylabel("Residuals (bbl/day)")
 
 # Add grid
 plt.grid(True)
+
+# Save the residual analysis figure
+plt.tight_layout()
+plt.savefig(
+    "results/forecasting/figures/random_forest_residual_analysis.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 
 # Display the plot
 plt.show()

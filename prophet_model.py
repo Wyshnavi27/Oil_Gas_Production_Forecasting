@@ -120,12 +120,29 @@ forecast = prophet_model.predict(prophet_test_df[["ds"]])
 print("\nProphet test predictions:")
 print(forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]])
 
-# Combine actual oil production values with Prophet predictions using dates
+# Combine actual oil production values with Prophet predictions
 prophet_evaluation_df = prophet_test_df.merge(
-    forecast[["ds", "yhat"]],
+    forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]],
     on="ds",
     how="inner"
 )
+# Export Prophet predictions
+from pathlib import Path
+
+prophet_results = pd.DataFrame({
+    "DATEPRD": prophet_evaluation_df["ds"],
+    "WELL_BORE_CODE": "NO 15/9-F-12 H",
+    "Actual_Oil": prophet_evaluation_df["y"],
+    "Predicted_Oil": prophet_evaluation_df["yhat"],
+    "Lower_Bound": prophet_evaluation_df["yhat_lower"],
+    "Upper_Bound": prophet_evaluation_df["yhat_upper"]
+})
+
+output_path = Path("results/forecasting/tables/prophet_predictions.csv")
+prophet_results.to_csv(output_path, index=False)
+
+print("\nProphet predictions exported successfully.")
+print(prophet_results.head())
 
 # Display actual and predicted oil production values for comparison
 print("\nActual vs Prophet predicted oil production:")
@@ -153,6 +170,13 @@ print("MAE:", prophet_mae)
 print("RMSE:", prophet_rmse)
 print("R-squared:", prophet_r2)
 
-# Plot the forecast results
+# Plot and save the forecast results
 fig1 = prophet_model.plot(forecast)
+
+fig1.savefig(
+    "results/forecasting/figures/prophet_forecast.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
 plt.show()

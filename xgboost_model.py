@@ -418,6 +418,14 @@ xgb_results_df = xgb_results_df.sort_values(
     ascending=True
 )
 
+# Save XGBoost hyperparameter tuning results
+xgb_results_df.to_csv(
+    "results/forecasting/tables/xgboost_tuning_results.csv",
+    index=False
+)
+
+print("\nXGBoost tuning results saved successfully.")
+
 print("\nXGBoost Hyperparameter Tuning Results")
 print("-------------------------------------")
 print(xgb_results_df.to_string(index=False))
@@ -448,6 +456,23 @@ print("\nBest XGBoost model training completed!")
 
 # Predict using the test dataset
 y_pred_tuned = best_xgb_model.predict(X_test)
+
+# Export tuned XGBoost predictions
+from pathlib import Path
+
+test_metadata_df = pd.read_csv("data/processed/ml_datasets/test_dataset.csv")
+
+xgb_results = pd.DataFrame({
+    "DATEPRD": test_metadata_df["DATEPRD"],
+    "WELL_BORE_CODE": test_metadata_df["WELL_BORE_CODE"],
+    "Actual_Oil": y_test.reset_index(drop=True),
+    "Predicted_Oil": y_pred_tuned
+})
+
+output_path = Path("results/forecasting/tables/xgboost_predictions.csv")
+xgb_results.to_csv(output_path, index=False)
+
+print("\nTuned XGBoost predictions exported successfully.")
 
 print("\nFirst 10 Tuned XGBoost Predictions:")
 print(y_pred_tuned[:10])
@@ -521,6 +546,11 @@ plt.ylabel("Predicted Oil Production")
 plt.title("Tuned XGBoost: Actual vs Predicted Production")
 
 plt.tight_layout()
+plt.savefig(
+    "results/forecasting/figures/xgboost_actual_vs_predicted.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 
@@ -550,6 +580,11 @@ plt.ylabel("Residuals")
 plt.title("Tuned XGBoost: Residuals vs Predicted Values")
 
 plt.tight_layout()
+plt.savefig(
+    "results/forecasting/figures/xgboost_residual_analysis.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 
@@ -576,6 +611,11 @@ plt.ylabel("Frequency")
 plt.title("Tuned XGBoost: Residual Distribution")
 
 plt.tight_layout()
+plt.savefig(
+    "results/forecasting/figures/xgboost_residual_distribution.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()
 
 

@@ -3,6 +3,7 @@ import tensorflow as tf
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+from pathlib import Path
 
 # Import MinMaxScaler for feature scaling
 from sklearn.preprocessing import MinMaxScaler
@@ -231,6 +232,7 @@ print("y_train_sequences:", y_train_sequences.shape)
 # Create empty lists for test sequences and targets
 X_test_sequences = []
 y_test_sequences = []
+test_sequence_metadata = []
 
 # Process each well separately
 for well in test_sorted["WELL_ID"].unique():
@@ -274,6 +276,11 @@ for well in test_sorted["WELL_ID"].unique():
         target_index = i - (len(X_combined) - len(X_test_well))
 
         y_test_sequences.append(y_test_well[target_index])
+
+        test_sequence_metadata.append({
+            "DATEPRD": test_sorted.iloc[test_indices[target_index]]["DATEPRD"],
+            "WELL_BORE_CODE": test_sorted.iloc[test_indices[target_index]]["WELL_ID"]
+        })
 
 # Convert lists into NumPy arrays
 X_test_sequences = np.array(X_test_sequences)
@@ -331,6 +338,22 @@ y_pred = scaler_y.inverse_transform(y_pred_scaled)
 # Convert actual test targets back to actual oil production values
 y_actual = scaler_y.inverse_transform(y_test_sequences)
 
+# Export LSTM predictions
+from pathlib import Path
+
+lstm_results = pd.DataFrame({
+    "DATEPRD": [item["DATEPRD"] for item in test_sequence_metadata],
+    "WELL_BORE_CODE": [item["WELL_BORE_CODE"] for item in test_sequence_metadata],
+    "Actual_Oil": y_actual.flatten(),
+    "Predicted_Oil": y_pred.flatten()
+})
+
+output_path = Path("results/forecasting/tables/lstm_predictions.csv")
+lstm_results.to_csv(output_path, index=False)
+
+print("\nLSTM predictions exported successfully.")
+print(lstm_results.head())
+
 # Calculate evaluation metrics
 mae = mean_absolute_error(y_actual, y_pred)
 
@@ -361,4 +384,9 @@ plt.ylabel("Mean Squared Error")
 plt.legend()
 plt.grid(True)
 plt.tight_layout()
+plt.savefig(
+    "results/forecasting/figures/lstm_training_validation_loss.png",
+    dpi=300,
+    bbox_inches="tight"
+)
 plt.show()

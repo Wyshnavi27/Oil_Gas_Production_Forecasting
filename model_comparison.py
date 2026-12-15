@@ -72,3 +72,59 @@ test_df = pd.read_csv(
 
 print("Test Dataset Columns:")
 print(test_df.columns.tolist())
+
+# Create a complete model evaluation summary
+model_evaluation_df = pd.DataFrame({
+    "Model": [
+        "Naive Forecast",
+        "Random Forest",
+        "XGBoost",
+        "LSTM",
+        "Prophet",
+        "ARIMA (1,1,1)"
+    ],
+    "MAE": [
+        25.4771,
+        65.6836,
+        61.5937,
+        183.35,
+        557.3965,
+        372.6308
+    ],
+    "RMSE": [
+        86.5076,
+        97.9999,
+        94.0938,
+        209.02,
+        609.7118,
+        439.2860
+    ],
+    "R2": [
+        0.9192,
+        0.8963,
+        0.9044,
+        0.5285,
+        -25.6675,
+        -2.3993
+    ],
+    "Evaluation_Scope": [
+        "All wells - common test set",
+        "All wells - common test set",
+        "All wells - common test set",
+        "All wells - sequence test set",
+        "F12 H only",
+        "F12 H only"
+    ]
+})
+
+# Display the evaluation summary
+print("\nComplete Model Evaluation Summary:")
+print(model_evaluation_df.to_string(index=False))
+
+# Export model evaluation summary
+model_evaluation_df.to_csv(
+    "results/forecasting/tables/model_evaluation_summary.csv",
+    index=False
+)
+
+print("\nModel evaluation summary exported successfully.")

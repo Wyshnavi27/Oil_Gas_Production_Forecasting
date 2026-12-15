@@ -101,7 +101,7 @@ Prophet and ARIMA showed weaker results on their respective evaluation subsets. 
 Tuned XGBoost is selected as the best-performing machine-learning model in this project because it achieved:
 
 - MAE: 61.5937
-- RMSE: 94.0938
+- RMSE: 94.0938![img.png](img.png)
 - R²: 0.9044
 
 This project demonstrates that more complex models do not automatically outperform simple forecasting baselines. Model performance depends on the characteristics of the data, feature engineering and forecasting approach.

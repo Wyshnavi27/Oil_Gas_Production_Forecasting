@@ -334,6 +334,22 @@ arima_results_df = pd.DataFrame({
     "Predicted_Oil_Production": arima_forecast
 })
 
+# Export ARIMA(1,1,1) predictions
+arima_export_df = pd.DataFrame({
+    "DATEPRD": arima_results_df.index,
+    "WELL_BORE_CODE": "NO 15/9-F-12 H",
+    "Actual_Oil": arima_results_df["Actual_Oil_Production"].values,
+    "Predicted_Oil": arima_results_df["Predicted_Oil_Production"].values
+})
+
+arima_export_df.to_csv(
+    "results/forecasting/tables/arima_predictions.csv",
+    index=False
+)
+
+print("\nARIMA predictions exported successfully.")
+print(arima_export_df.head())
+
 # Display the first five actual and predicted values
 print(arima_results_df.head())
 
@@ -408,8 +424,16 @@ plt.ylabel("Oil Production")
 plt.legend()
 plt.grid(True)
 
-# Adjust layout and display the chart
+# Adjust layout and save the chart
 plt.tight_layout()
+
+plt.savefig(
+    "results/forecasting/figures/arima_actual_vs_predicted.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+# Display the chart
 plt.show()
 
 # Create the ARIMA(2,1,1) model using only the training data
@@ -566,3 +590,11 @@ arima_final_comparison = arima_final_comparison.sort_values(by="MAE")
 print("\nFinal ARIMA Model Comparison:")
 print("--------------------------------")
 print(arima_final_comparison.to_string(index=False))
+
+# Export final ARIMA model comparison results
+arima_final_comparison.to_csv(
+    "results/forecasting/tables/arima_model_comparison.csv",
+    index=False
+)
+
+print("\nARIMA model comparison exported successfully.")

@@ -66,6 +66,35 @@ r2_naive = r2_score(y_test, y_pred_naive)
 # Display the R-squared score
 print("Naive Forecast R2:", r2_naive)
 
+
+# Export Naive Forecast results for Power BI
+
+from pathlib import Path
+
+# Load original test data for date and well information
+test_metadata_df = pd.read_csv(
+    "data/processed/ml_datasets/test_dataset.csv"
+)
+
+# Prepare prediction results
+naive_results = pd.DataFrame({
+    "DATEPRD": test_metadata_df["DATEPRD"],
+    "WELL_BORE_CODE": test_metadata_df["WELL_BORE_CODE"],
+    "Actual_Oil": y_test,
+    "Predicted_Oil": y_pred_naive
+})
+
+# Save prediction results
+output_path = Path(
+    "results/forecasting/tables/naive_forecast_predictions.csv"
+)
+
+naive_results.to_csv(output_path, index=False)
+
+print("\nNaive Forecast results saved successfully.")
+print(naive_results.head())
+
+
 # Plot actual and predicted oil production values
 plt.figure(figsize=(15, 6))
 
@@ -87,6 +116,18 @@ plt.ylabel("Oil Production Volume")
 # Display legend and grid
 plt.legend()
 plt.grid(True)
+
+# Save the forecasting figure
+figure_path = Path(
+    "results/forecasting/figures/naive_actual_vs_predicted.png"
+)
+
+plt.tight_layout()
+plt.savefig(
+    figure_path,
+    dpi=300,
+    bbox_inches="tight"
+)
 
 # Display the plot
 plt.show()
