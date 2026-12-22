@@ -1,243 +1,45 @@
-# Oil & Gas Production Forecasting and Operational Analytics
+# Oil & Gas Production Forecasting and Anomaly Analysis
 
-An industrial data science project focused on oil production forecasting, well performance analysis, production decline modelling, anomaly detection, and interactive Power BI reporting using the Equinor Volve field dataset.
+An end-to-end industrial data analytics project using historical production data from Equinor’s Volve oil field. The project combines data preparation, time-series forecasting, production decline analysis, anomaly detection, and an interactive Power BI dashboard to support production monitoring and operational decision-making.
 
-This project combines Python, machine learning, statistical analysis, time-series forecasting, and business intelligence to transform historical production data into actionable operational insights. The objective is to support production monitoring, identify unusual well behaviour, improve production planning, and explore opportunities for operational efficiency and cost optimisation.
+The analysis covers six producer wells and examines historical oil production behaviour, forecasting performance, production decline patterns, and unusual operational changes.
 
----
+## Project Highlights
 
-## 1. Project Overview
+- Processed **15,634 raw records** to obtain **9,143 production observations** across six producer wells.
+- Developed and evaluated multiple forecasting approaches, including Naive Forecasting, Random Forest, XGBoost, LSTM, ARIMA, and Prophet.
+- Conducted production decline analysis using exponential and hyperbolic decline models.
+- Applied IQR, Z-score, and Isolation Forest methods to identify unusual production observations.
+- Developed an interactive **Power BI dashboard** for production monitoring, forecasting evaluation, decline analysis, and anomaly investigation.
 
-Oil and gas production operations require continuous monitoring to understand well performance, anticipate production changes, identify operational irregularities, and support efficient resource utilisation.
-
-This project analyses historical production data from the Equinor Volve field across six operational producer wells.
-
-The project covers:
-
-- Data cleaning, validation, and feature engineering.
-- Exploratory data analysis of well production behaviour.
-- Oil production forecasting using six modelling approaches.
-- Machine learning model evaluation and comparison.
-- Historical production decline analysis.
-- Statistical and machine learning-based anomaly detection.
-- Production-change classification and operational screening.
-- Interactive Power BI dashboard development.
-- Industrial business insights and production optimisation recommendations.
-
-**Business objective:** Demonstrate how data analytics can support well performance monitoring, production planning, early identification of unusual production behaviour, and potential production cost-control initiatives.
-
-## 2. Interactive Power BI Dashboard
-
-An interactive Power BI dashboard was developed to consolidate production forecasting, historical trends, decline analysis, and anomaly detection into a unified analytical interface.
-
-The dashboard consists of four analytical pages:
-
-### Production Overview
-- Historical oil production trends.
-- Well-level production comparisons.
-- Key production performance indicators.
-- Interactive production analysis.
+## Key Results
 
 ### Forecasting Performance
-- Actual versus predicted production.
-- Forecasting model selection.
-- MAE, RMSE, and R² performance indicators.
-- Model performance comparison.
+
+A naive forecast beat XGBoost and Random Forest on the shared test set (MAE 25.48 vs. 61.59 and 65.68).
+
+| Model | MAE | RMSE | R² |
+|---|---:|---:|---:|
+| Naive Forecast | 25.48 | 86.51 | 0.9192 |
+| XGBoost | 61.59 | 94.09 | 0.9044 |
+| Random Forest | 65.68 | 98.00 | 0.8963 |
+
+The Naive, XGBoost, and Random Forest models were evaluated on the same chronological test set of 1,826 observations. The naive baseline uses the previous recorded oil production value (`OIL_LAG_1`) to predict the next recorded value.
+
+LSTM, ARIMA, and Prophet were evaluated separately because their test scopes and modelling approaches differed.
 
 ### Production Decline Analysis
-- Historical production decline trends.
-- Exponential and hyperbolic decline-curve analysis.
-- Detailed performance assessment of well F-14 H.
-- Historical decline insights.
+
+- Analysed the F14 H producer well from January 2013 to June 2016.
+- Compared exponential and hyperbolic decline models.
+- Both models achieved strong historical fit, with R² values of 0.9658 and 0.9698, respectively.
+- Monthly average positive oil production declined from 973.70 to 102.50 Sm³/day over the analysed period.
+
+These results highlight the importance of monitoring long-term production decline and reviewing wells that show sustained reductions in output.
 
 ### Anomaly Detection
-- Comparison of IQR, Z-score, and Isolation Forest.
-- Anomaly observations by well.
-- Interactive well and detection-method filtering.
-- Production-change classification.
-- Identification of unusual production behaviour for further investigation.
 
-**Dashboard file:** `power bi/Oil_Gas_Production_Dashboard.pbix`
-
-## 3. Technologies and Tools
-
-| Category | Technologies |
-|---|---|
-| Programming | Python |
-| Data Processing | Pandas, NumPy, OpenPyXL |
-| Data Visualisation | Matplotlib, Seaborn |
-| Machine Learning | Scikit-learn, XGBoost |
-| Deep Learning | TensorFlow, Keras |
-| Time-Series Analysis | ARIMA, Prophet, LSTM |
-| Statistical Analysis | SciPy, Statsmodels |
-| Business Intelligence | Microsoft Power BI |
-| Development Environment | PyCharm, Jupyter Notebook |
-| Version Control | Git, GitHub |
-
-## 4. Dataset Overview
-
-**Dataset:** Equinor Volve Field Production Data
-
-The original dataset contains daily operational measurements from the Volve oil field.
-
-| Attribute | Description |
-|---|---|
-| Raw records | 15,634 |
-| Original columns | 24 |
-| Data frequency | Daily |
-| Production observations | 9,143 |
-| Operational producer wells | 6 |
-| Data period | 12 February 2008 – 17 September 2016 |
-| Source format | Excel |
-
-### Analytical Population
-
-The forecasting and operational analysis focus on records satisfying:
-
-- `WELL_TYPE == "OP"`
-- `FLOW_KIND == "production"`
-
-The six producer wells are:
-
-- NO 15/9-F-1 C
-- NO 15/9-F-11 H
-- NO 15/9-F-12 H
-- NO 15/9-F-14 H
-- NO 15/9-F-15 D
-- NO 15/9-F-5 AH
-
-Water-injection records are excluded from the production modelling population.
-
-## 5. Data Cleaning and Feature Engineering
-
-Data preparation was performed using Python, Pandas, and OpenPyXL.
-
-Key activities included:
-
-- Filtering operational producer wells and production-flow records.
-- Assessing missing values and identifying structurally empty columns.
-- Removing the empty `BORE_WI_VOL` column.
-- Handling negative water-volume observations.
-- Inspecting zero-production observations and calendar gaps.
-- Preparing well-level chronological datasets.
-
-The cleaned dataset contains **9,143 production observations across six producer wells**.
-
-### Feature Engineering
-
-Historical production measurements were transformed into forecasting features:
-
-- Calendar features: year, month, day of year, and days since the first well observation.
-- Oil, gas, and water production lags (1, 2, and 3 records).
-- Three-record rolling averages of historical production.
-- On-stream hours and operating-time percentage.
-- Well-level categorical information.
-
-The forecasting target, `TARGET_OIL_VOL`, represents the next recorded oil production volume for the same well.
-
-### Training and Testing
-
-An 80:20 chronological split was applied to prevent future observations from entering the training dataset.
-
-| Dataset | Records | Period |
-|---|---:|---|
-| Training | 7,293 | 15 Feb 2008 – 15 Sep 2015 |
-| Testing | 1,826 | 16 Sep 2015 – 16 Sep 2016 |
-
-Numeric features were median-imputed and well identifiers were one-hot encoded during preprocessing.
-
-## 6. Oil Production Forecasting and Model Evaluation
-
-Six forecasting approaches were implemented to evaluate their ability to predict the next recorded oil production volume.
-
-### Models Implemented
-
-1. Naive Forecasting
-2. Random Forest
-3. XGBoost
-4. Long Short-Term Memory (LSTM)
-5. ARIMA
-6. Prophet
-
-### Model Performance Comparison
-
-| Model | MAE | RMSE | R² |
-|---|---:|---:|---:|
-| Naive Forecast | 25.48 | 86.51 | 0.919 |
-| XGBoost | 61.59 | 94.09 | 0.904 |
-| Random Forest | 65.68 | 98.00 | 0.896 |
-| LSTM | 183.35 | 209.02 | 0.529 |
-| ARIMA | 372.63 | 439.29 | -2.400 |
-| Prophet | 557.40 | 609.71 | -25.668 |
-
-*Evaluation considerations:*
-
-- Naive Forecast, Random Forest, and XGBoost use the same 1,826-observation test set and can be directly compared.
-- LSTM uses seven-step sequences with 1,820 test sequences.
-- ARIMA and Prophet were evaluated separately on well NO 15/9-F-12 H using different evaluation setups.
-
-### Key Modelling Findings
-
-- The Naive Forecast achieved the lowest prediction error among the models evaluated on the shared test set.
-- XGBoost achieved the strongest performance among the machine learning models.
-- Random Forest also demonstrated strong predictive performance.
-- LSTM did not outperform the simpler forecasting approaches.
-- ARIMA and Prophet produced substantially higher errors in their respective single-well experiments.
-
-The results demonstrate that increased model complexity does not necessarily produce better forecasting accuracy.
-
-The strong naive baseline also suggests that recent production history provides substantial predictive information for short-term forecasting.
-
-## 7. Production Decline Analysis
-
-Historical production decline analysis was conducted to investigate long-term well performance and understand changes in production behaviour.
-
-The analysis covered all six operational producer wells, with detailed decline-curve modelling of well F-14 H.
-
-### F-14 H Decline Analysis
-
-The detailed modelling period covered January 2013 to June 2016, with approximately 99.06% date coverage.
-
-Monthly positive-production averages decreased from 973.70 to 102.50, representing an approximate 89.5% reduction.
-
-Two decline-curve models were evaluated:
-
-| Model | MAE | RMSE | R² |
-|---|---:|---:|---:|
-| Exponential | 28.57 | 47.58 | 0.966 |
-| Hyperbolic | 28.84 | 44.71 | 0.970 |
-
-### Key Findings
-
-- Both decline models provided a strong fit to the historical production pattern.
-- The exponential model achieved a lower MAE.
-- The hyperbolic model achieved a lower RMSE and higher original-scale R².
-- The fitted hyperbolic exponent reached its lower fitting boundary, making it close to the exponential case.
-- Both models represent in-sample historical fits rather than validated future production forecasts.
-
-### Industrial Relevance
-
-Production decline analysis can support:
-
-- Monitoring long-term well performance.
-- Identifying wells requiring further engineering assessment.
-- Evaluating changes in production potential.
-- Supporting production planning and resource allocation.
-- Identifying candidates for further investigation of operating conditions and production optimisation opportunities.
-
-Decline curves describe historical production behaviour and do not independently establish the cause of production decline or estimate reserves.
-
-## 8. Anomaly Detection and Production-Change Analysis
-
-Anomaly detection was performed to identify unusual production observations that may require further operational investigation.
-
-Three approaches were implemented:
-
-1. Interquartile Range (IQR)
-2. Z-score
-3. Isolation Forest
-
-### Anomaly Detection Results
+Applied three methods to identify unusual production observations:
 
 | Detection Method | Flagged Observations |
 |---|---:|
@@ -245,289 +47,175 @@ Three approaches were implemented:
 | Z-score | 31 |
 | Isolation Forest | 460 |
 | Unique observations flagged | 486 |
-| Observations flagged by all three | 31 |
 
-### Key Findings
+**Flagged 31 observations by all three anomaly methods as priorities for review.**
 
-- Isolation Forest identified the largest number of unusual observations.
-- Z-score identified the smallest number.
-- All 31 Z-score flags were also identified by IQR.
-- The 31 observations flagged by all three methods form a priority group for further investigation.
-- Differences between detection methods demonstrate the importance of combining complementary anomaly detection approaches.
+The Isolation Forest model used a contamination setting of 0.05. Therefore, its flagged observations should be treated as candidates for investigation rather than confirmed operational incidents.
 
-Isolation Forest used a contamination setting of 0.05 and oil, gas, and water production features. Four observations with missing water measurements were not scored by this method.
+### Production Change Analysis
 
-Anomaly flags indicate unusual data behaviour and should not automatically be interpreted as equipment failures or confirmed operational incidents.
+Production changes were examined by comparing consecutive recorded observations for each well. A **30% change threshold** was used to identify significant production movements.
 
-### Production-Change Classification
-
-Consecutive observations within each well were classified using a 30% production-change threshold.
-
-| Production Change Category | Records |
+| Production Change Category | Observations |
 |---|---:|
-| No significant change | 8,077 |
 | Sudden increase | 407 |
 | Sudden decrease | 340 |
 | Production stopped | 121 |
 | Production restarted | 121 |
-| Changes across multi-day gaps | 71 |
-| First observation of a well | 6 |
+| Multi-day production gaps | 71 |
+| First observation per well | 6 |
+| No significant change | 8,077 |
 
-### Industrial Relevance
+These findings can help prioritise well-level production reviews, identify potential interruptions, and investigate unusual increases or decreases in output.
 
-Production-change analysis can help identify:
+## Industrial and Business Insights
 
-- Sudden reductions in production requiring investigation.
-- Unexpected increases that may indicate changes in operating conditions.
-- Production stoppages and subsequent restarts.
-- Irregular production behaviour across individual wells.
-- Observations that deserve further technical review.
+The analysis demonstrates how production data analytics can support operational monitoring and decision-making in the oil and gas industry.
 
-These findings can support operational monitoring and help prioritise investigations rather than treating every flagged observation as an operational failure.
+- **Production monitoring:** Forecasting results provide a baseline for comparing expected and recorded production behaviour.
+- **Well performance review:** Decline analysis helps identify sustained reductions in production and supports well-level performance assessments.
+- **Operational investigation:** Anomaly detection highlights unusual observations that may require further technical review.
+- **Production continuity:** Stop, restart, and production-gap patterns can help identify periods requiring operational investigation.
+- **Decision support:** The interactive dashboard brings forecasting, decline, and anomaly findings together to support data-driven production reviews.
 
-## 9. Key Industrial Business Insights and Production Optimisation Opportunities
+The analysis identifies opportunities for further investigation; actual maintenance savings or cost reductions were not calculated because operational cost and maintenance data were not included.
 
-The analytical results provide insights that can support production monitoring, operational decision-making, and potential cost-control initiatives.
+## Power BI Dashboard
 
-### 9.1 Production Performance and Forecasting
+The project includes an interactive Power BI dashboard developed with a dark industrial theme.
 
-**Finding:** Recent production history provided a strong baseline for predicting the next recorded oil volume, while XGBoost performed best among the evaluated machine learning models.
+**Power BI dashboard file:** [Oil & Gas Production Dashboard (.pbix)](power%20bi/Oil_Gas_Production_Dashboard.pbix)
 
-**Business implications:**
+### Dashboard Preview
 
-- Use historical production patterns to support short-term production planning.
-- Compare actual production against expected production.
-- Investigate significant deviations between observed and predicted output.
-- Avoid adopting more complex models without demonstrating measurable forecasting improvements.
+![Production Overview](power%20bi/screenshots/production_overview.png)
 
-### 9.2 Early Identification of Production Irregularities
+### Additional Dashboard Views
 
-**Finding:** The three anomaly detection approaches identified different sets of unusual observations, with 31 records flagged by all three methods.
+![Forecasting Performance](power%20bi/screenshots/forecasting_performance.png)
 
-**Business implications:**
+![Production Decline Analysis](power%20bi/screenshots/production_decline_analysis.png)
 
-- Prioritise observations identified by multiple detection methods.
-- Investigate sudden production reductions and unexpected changes.
-- Introduce routine anomaly monitoring to support earlier operational review.
-- Improve investigation efficiency by prioritising stronger anomaly signals.
+![Anomaly Detection](power%20bi/screenshots/anomaly_detection.png)
 
-### 9.3 Well Performance and Production Decline
+## Dataset
 
-**Finding:** Well F-14 H experienced a substantial reduction in monthly average positive production during the detailed analysis period.
+The project uses historical production data from the **Equinor Volve Field**.
 
-**Business implications:**
+- Raw dataset: 15,634 records and 24 columns.
+- Production observations after filtering and preparation: 9,143.
+- Producer wells analysed: F12 H, F14 H, F11 H, F15 D, F1 C, and F5 AH.
+- Production period: February 2008 to September 2016.
+- Forecasting target: `TARGET_OIL_VOL`, representing the next recorded oil production value.
 
-- Monitor wells showing sustained production decline.
-- Prioritise technical reviews of wells with significant historical performance deterioration.
-- Evaluate whether operating-condition changes, maintenance requirements, or other engineering factors contribute to the observed decline.
-- Use historical decline behaviour to support production planning.
+## Methodology
 
-### 9.4 Production Cost-Control Opportunities
+### 1. Data Inspection and Cleaning
+- Inspected the raw production dataset using Python and Pandas.
+- Filtered production records and assessed missing values.
+- Performed data validation and prepared the cleaned production dataset.
 
-Although actual operating expenditure was not available in the dataset, the findings suggest several opportunities for further investigation.
+### 2. Feature Engineering and Preprocessing
+- Created oil, gas, and water lag features.
+- Calculated rolling averages over three recorded observations.
+- Included calendar features and operating-time information.
+- Applied chronological train-test splitting to avoid random mixing of historical and future observations.
 
-| Opportunity | Analytical Support | Potential Business Benefit |
-|---|---|---|
-| Production deviation monitoring | Forecasting and anomaly detection | Earlier identification of unusual production behaviour |
-| Maintenance prioritisation | Anomaly and production-change analysis | Better targeting of technical inspections |
-| Well performance optimisation | Production decline analysis | Identification of wells requiring engineering review |
-| Operational resource planning | Historical production trends and forecasts | Better alignment of resources with production expectations |
-| Downtime investigation | Production stoppage and restart patterns | Identification of potential avoidable downtime |
-| Monitoring efficiency | Interactive Power BI reporting | Faster access to production performance information |
+The forecasting dataset contains 19 input features.
 
-### 9.5 Recommended Production Enhancement Strategies
+| Dataset | Observations | Period |
+|---|---:|---|
+| Training | 7,293 | 2008-02-15 to 2015-09-15 |
+| Testing | 1,826 | 2015-09-16 to 2016-09-16 |
 
-Based on the analysis, the following opportunities could be explored in an industrial production environment:
+### 3. Forecasting Models
+- Naive Forecasting
+- Random Forest
+- XGBoost
+- LSTM
+- ARIMA
+- Prophet
 
-1. **Establish production monitoring thresholds:** Use historical production behaviour and forecasting outputs to identify significant deviations that require investigation.
+Models were assessed using Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), and R².
 
-2. **Prioritise maintenance investigations:** Combine anomaly detection results with maintenance records and equipment-condition data to identify potentially high-priority inspection candidates.
+### 4. Production Decline Analysis
+- Analysed historical production trends for the F14 H well.
+- Compared exponential and hyperbolic decline models.
+- Evaluated model fit using MAE, RMSE, and R².
 
-3. **Review declining well performance:** Investigate sustained production reductions to determine whether operational adjustments, maintenance interventions, or other engineering measures could improve performance.
+### 5. Anomaly and Production Change Analysis
+- Applied IQR, Z-score, and Isolation Forest detection methods.
+- Compared flagged observations across detection methods.
+- Classified production movements using a 30% change threshold.
 
-4. **Improve production planning:** Use short-term forecasting and historical production trends to support production expectations and operational resource allocation.
+## Technologies Used
 
-5. **Develop cost-aware production analytics:** Integrate operating expenditure, energy consumption, maintenance costs, and downtime data with production measurements to evaluate production efficiency and identify potential cost-saving opportunities.
+- **Programming:** Python
+- **Data Analysis:** Pandas, NumPy, SciPy
+- **Machine Learning:** Scikit-learn, XGBoost
+- **Deep Learning:** TensorFlow / Keras
+- **Time-Series Analysis:** Statsmodels, Prophet
+- **Visualisation:** Matplotlib, Seaborn
+- **Business Intelligence:** Microsoft Power BI
+- **Development Environment:** PyCharm, Jupyter Notebook
+- **Version Control:** Git and GitHub
 
-**Business impact:** These strategies provide a foundation for data-driven production monitoring and operational optimisation. Actual production improvements and cost savings would require engineering validation and additional operational and financial data.
+## Project Reports
 
-## 10. Key Project Outcomes
+Detailed analytical reports are available in the `reports` folder:
 
-- Processed 15,634 raw operational records into 9,143 production observations.
-- Developed six oil production forecasting approaches.
-- Evaluated forecasting performance using MAE, RMSE, and R².
-- Identified XGBoost as the strongest evaluated machine learning model.
-- Conducted exponential and hyperbolic production decline analysis.
-- Implemented three complementary anomaly detection methods.
-- Classified production changes across six producer wells.
-- Developed an interactive Power BI dashboard for production monitoring and analytical reporting.
-- Translated analytical findings into industrial performance and cost-control recommendations.
+- [Exploratory Data Analysis Report](reports/EDA_Report.md)
+- [Anomaly Detection Report](reports/Anomaly_Detection_Report.md)
+- [Production Decline Analysis Report](reports/Production_Decline_Analysis_Report.md)
 
-## 11. Project Structure
+## Installation and Usage
 
-```text
-Oil_Gas_Production_Forecasting/
-│
-├── data/
-│   ├── raw/
-│   │   └── Volve production data.xlsx
-│   └── processed/
-│       ├── ml_datasets/
-│       │   ├── train_dataset.csv
-│       │   ├── test_dataset.csv
-│       │   ├── train_dataset_processed.csv
-│       │   └── test_dataset_processed.csv
-│       └── volve_cleaned_production.csv
-│
-├── note books/
-│   └── Oil_Gas_Production_Analysis_(3) (3).ipynb
-│
-├── power bi/
-│   ├── Oil_Gas_Dark_Industrial_Theme.json
-│   └── Oil_Gas_Production_Dashboard.pbix
-│
-├── reports/
-│   ├── Anomaly_Detection_Report.md
-│   ├── EDA_Report.md
-│   └── Production_Decline_Analysis_Report.md
-│
-├── results/
-│   ├── anomaly_detection/
-│   │   ├── figures/
-│   │   └── tables/
-│   ├── forecasting/
-│   │   ├── figures/
-│   │   └── tables/
-│   └── production_decline/
-│       ├── figures/
-│       └── tables/
-│
-├── Anomaly_detection.py
-├── arima_model.py
-├── data_cleaning.py
-├── lstm_model.py
-├── main.py
-├── model_comparison.py
-├── model_preprocessing.py
-├── naive_forecasting.py
-├── production_decline_analysis.py
-├── prophet_model.py
-├── random_forest_model.py
-├── xgboost_model.py
-│
-├── lstm_model_summary.md
-├── model_comparison_summary.md
-├── random_forest_summary.md
-├── xgboost_summary.md
-│
-├── README.md
-└── requirements.txt
-```
-
-## 12. Installation and Execution
-
-### Prerequisites
-
-- Python 3
-- Git
-- PyCharm or Jupyter Notebook
-- Microsoft Power BI Desktop (for opening the dashboard)
-
-### Clone the Repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Wyshnavi27/Oil_Gas_Production_Forecasting.git
-
 cd Oil_Gas_Production_Forecasting
 ```
 
-### Create a Virtual Environment
+### 2. Create a Virtual Environment
 
 ```bash
 python -m venv .venv
 ```
 
-Activate the environment on Windows:
+Activate it on Windows:
 
 ```bash
 .venv\Scripts\activate
 ```
 
-### Install Dependencies
+### 3. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### Execution Workflow
+### 4. Run the Analysis
 
-Run the Python scripts from the project root in the following order:
+Run the scripts in the following order:
 
-1. `main.py` – Inspect the raw production dataset.
-2. `data_cleaning.py` – Clean the data, engineer features, and create chronological training and testing datasets.
-3. `model_preprocessing.py` – Perform missing-value imputation and categorical encoding.
-4. Run the forecasting models:
-   - `naive_forecasting.py`
-   - `random_forest_model.py`
-   - `xgboost_model.py`
-   - `lstm_model.py`
-   - `arima_model.py`
-   - `prophet_model.py`
-5. `model_comparison.py` – Compare forecasting performance on the shared test set.
-6. `production_decline_analysis.py` – Perform historical production decline analysis.
-7. `Anomaly_detection.py` – Perform anomaly detection and production-change classification.
+1. `main.py` – Initial dataset inspection.
+2. `data_cleaning.py` – Data cleaning and preparation.
+3. `model_preprocessing.py` – Feature engineering and train-test preparation.
+4. `naive_forecasting.py` – Naive baseline forecasting.
+5. `random_forest_model.py` – Random Forest forecasting.
+6. `xgboost_model.py` – XGBoost forecasting.
+7. `lstm_model.py` – LSTM forecasting.
+8. `arima_model.py` – ARIMA forecasting.
+9. `prophet_model.py` – Prophet forecasting.
+10. `model_comparison.py` – Forecasting model evaluation and comparison.
+11. `production_decline_analysis.py` – Production decline analysis.
+12. `Anomaly_detection.py` – Anomaly and production change analysis.
 
-The production decline and anomaly detection scripts use the cleaned production dataset.
+The Power BI dashboard can be opened separately using the `.pbix` file in the `power bi` folder.
 
-### Power BI Dashboard
+## Project Status
 
-Open the following file in Microsoft Power BI Desktop:
+<badge color="success">Completed</badge>
 
-```text
-power bi/Oil_Gas_Production_Dashboard.pbix
-```
-
-The dashboard provides interactive exploration of production performance, forecasting results, decline analysis, and anomaly detection.
-
-## 13. Requirements
-
-The project uses the following Python libraries:
-
-- pandas
-- numpy
-- scikit-learn
-- matplotlib
-- seaborn
-- scipy
-- openpyxl
-- xgboost
-- statsmodels
-- prophet
-- tensorflow
-
-See `requirements.txt` for the project dependencies.
-
-## 14. Limitations and Future Improvements
-
-Potential extensions include:
-
-- Integrating real-time production data for continuous monitoring.
-- Incorporating maintenance and equipment-condition records.
-- Integrating operating expenditure and energy consumption data.
-- Developing cost-per-unit-production analysis.
-- Evaluating maintenance and production optimisation scenarios.
-- Exploring additional forecasting and anomaly detection approaches.
-- Establishing a common evaluation framework across all forecasting models.
-- Developing predictive maintenance and operational decision-support capabilities.
-
-These extensions could further develop the project into a cost-aware production monitoring and optimisation system.
-
-## 15. Data Source and Acknowledgement
-
-The project uses the Equinor Volve field dataset, released for research and educational purposes.
-
-The dataset provides historical production and operational measurements for exploring industrial data analytics, forecasting, and production performance assessment.
-
----
-
-**Project Focus:** Oil & Gas Analytics | Production Forecasting | Machine Learning | Anomaly Detection | Production Decline Analysis | Power BI | Industrial Decision Support
+The forecasting, production decline analysis, anomaly detection, and interactive Power BI dashboard have been developed as part of this project.
